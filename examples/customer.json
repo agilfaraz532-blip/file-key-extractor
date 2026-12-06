@@ -1,0 +1,16 @@
+{
+  "customer": {
+    "name": "Aisha Khan",
+    "email": "aisha@example.com",
+    "orders": [
+      {
+        "id": 1,
+        "total": 250
+      },
+      {
+        "id": 2,
+        "total": 99.5
+      }
+    ]
+  }
+}

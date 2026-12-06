@@ -1,0 +1,4 @@
+app:
+  name: Demo App
+  email: admin@example.com
+  port: 8080
