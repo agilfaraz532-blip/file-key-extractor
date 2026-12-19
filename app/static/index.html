@@ -28,6 +28,10 @@
   .count.over { color: var(--err); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 120px; overflow: auto; }
   .chip { background: #f0f2f5; border-radius: 6px; padding: 2px 8px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .chip .tag { margin-left: 0; background: #fff; border: 1px solid var(--line); font-size: 10px; padding: 0 4px; }
+  .types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .types:empty { display: none; }
+  .type { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
   .chip button { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0; font-size: 14px; line-height: 1; }
 
   input[type=text] { flex: 1; min-width: 220px; font: inherit; padding: 10px 12px; border: 1px solid #cfd5df; border-radius: 8px; }
@@ -88,6 +92,7 @@
         <button class="btn" id="clear" type="button" disabled>Clear</button>
       </span>
     </div>
+    <div id="types" class="types" aria-label="Files by type"></div>
     <div id="chips" class="chips"></div>
   </section>
 
@@ -139,6 +144,29 @@ function addFiles(list) {
   renderFiles();
 }
 
+// File type from the extension, with common aliases merged ("yml" -> "yaml").
+const TYPE_ALIASES = { yml: "yaml", htm: "html", xlsm: "xlsx", ndjson: "jsonl" };
+function typeOf(f) {
+  const m = /\.([^./\\]+)$/.exec(f.name);
+  if (!m) return "other";
+  const ext = m[1].toLowerCase();
+  return TYPE_ALIASES[ext] || ext;
+}
+
+function renderTypes() {
+  const counts = new Map();
+  for (const f of files) { const t = typeOf(f); counts.set(t, (counts.get(t) || 0) + 1); }
+  // Most common type first, ties alphabetical.
+  const sorted = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const box = $("types");
+  box.replaceChildren(...sorted.map(([t, n]) => {
+    const s = document.createElement("span");
+    s.className = "type";
+    s.textContent = `${n} ${t.toUpperCase()}`;
+    return s;
+  }));
+}
+
 function fmtSize(bytes) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
@@ -153,6 +181,7 @@ function renderFiles() {
   if (n > MAX_FILES) count.textContent += ` (max ${MAX_FILES}; remove ${n - MAX_FILES})`;
   $("size").textContent = n ? "· " + fmtSize(files.reduce((s, f) => s + f.size, 0)) : "";
   $("clear").disabled = n === 0;
+  renderTypes();
 
   const chips = $("chips");
   chips.replaceChildren();
@@ -162,10 +191,13 @@ function renderFiles() {
     chip.title = f.webkitRelativePath || f.name;
     const name = document.createElement("span");
     name.textContent = f.name;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = typeOf(f);
     const x = document.createElement("button");
     x.type = "button"; x.textContent = "×"; x.title = "Remove";
     x.onclick = () => { files.splice(i, 1); renderFiles(); };
-    chip.append(name, x);
+    chip.append(tag, name, x);
     chips.append(chip);
   });
   if (n > 200) {

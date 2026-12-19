@@ -34,6 +34,7 @@ def test_home_page_served(client):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
     assert 'id="drop"' in r.text and "/extract" in r.text
+    assert 'id="types"' in r.text  # count-by-type labels for mixed selections
 
 
 def test_health(client):
@@ -133,6 +134,30 @@ def test_html(client):
     html = b"<html><body><script>name: no</script><table><tr><td>Name</td><td>Zed</td></tr></table></body></html>"
     r = post(client, [("p.html", html)], "name").json()
     assert values(r["results"][0], "name") == ["Zed"]
+
+
+def test_mixed_types_in_one_request(client):
+    files = [
+        ("invoice.pdf", make_pdf(["Email: pdf@example.com"])),
+        ("customer.json", json.dumps({"customer": {"email": "json@example.com"}}).encode()),
+        ("notes.txt", b"Some notes\nEmail: txt@example.com\n"),
+        ("people.csv", b"name,email\nAnn,csv@example.com\n"),
+        ("sheet.xlsx", make_xlsx([["email"], ["xlsx@example.com"]])),
+        ("letter.docx", make_docx(["Email: docx@example.com"])),
+    ]
+    body = post(client, files, "email").json()
+    assert body["summary"]["total_files"] == 6
+    assert body["summary"]["files_with_matches"] == 6
+    assert body["summary"]["files_with_errors"] == 0
+    got = {r["file"]: (r["type"], values(r, "email")) for r in body["results"]}
+    assert got == {
+        "invoice.pdf": ("pdf", ["pdf@example.com"]),
+        "customer.json": ("json", ["json@example.com"]),
+        "notes.txt": ("txt", ["txt@example.com"]),
+        "people.csv": ("csv", ["csv@example.com"]),
+        "sheet.xlsx": ("xlsx", ["xlsx@example.com"]),
+        "letter.docx": ("docx", ["docx@example.com"]),
+    }
 
 
 def test_unknown_extension_sniffed(client):
