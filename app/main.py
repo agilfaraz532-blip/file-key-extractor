@@ -7,12 +7,15 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 
 from . import config
 from .extractors import READERS, process_batch, wait_all, warmup
 
+STATIC_DIR = Path(__file__).parent / "static"
 BATCH_BYTES = 4 * 1024 * 1024  # keep each IPC payload modest so big files don't stall a batch
 
 
@@ -63,6 +66,12 @@ def _make_batches(items: list[tuple[int, str, bytes]]) -> list[list[tuple[int, s
     if cur:
         batches.append(cur)
     return batches
+
+
+@app.get("/", include_in_schema=False)
+async def home():
+    """Web page for uploading files and viewing results."""
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/health")

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Key Extractor</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+    --accent: #2f6fed; --accent-soft: #eaf1fe; --ok: #127a4a; --ok-soft: #e7f6ee;
+    --err: #b42318; --err-soft: #fdecea; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .step { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
+
+  #drop { border: 2px dashed #c5ccd8; border-radius: var(--radius); padding: 32px 16px; text-align: center; cursor: pointer; transition: .15s; }
+  #drop:hover, #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  #drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
+  #drop span { color: var(--muted); font-size: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .filebar { margin-top: 12px; justify-content: space-between; }
+  .count { font-weight: 600; }
+  .count.over { color: var(--err); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 120px; overflow: auto; }
+  .chip { background: #f0f2f5; border-radius: 6px; padding: 2px 8px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .chip button { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0; font-size: 14px; line-height: 1; }
+
+  input[type=text] { flex: 1; min-width: 220px; font: inherit; padding: 10px 12px; border: 1px solid #cfd5df; border-radius: 8px; }
+  input[type=text]:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  label.check { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
+
+  button.btn { font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 18px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--text); }
+  button.btn:hover { background: #f3f4f6; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #255ed0; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.link { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
+
+  #progress { height: 6px; background: #eef0f3; border-radius: 3px; overflow: hidden; margin-top: 14px; display: none; }
+  #progress div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  #status { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 21px; }
+  #status.error { color: var(--err); }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .tools { justify-content: space-between; margin-bottom: 12px; }
+  #filter { max-width: 320px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 8px; position: sticky; top: 0; background: var(--card); }
+  td { border-bottom: 1px solid #f0f2f5; padding: 8px; vertical-align: top; }
+  td.file { font-weight: 600; word-break: break-all; }
+  td.loc { color: var(--muted); font-size: 13px; }
+  td.val { font-family: ui-monospace, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-word; max-width: 420px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #f0f2f5; color: var(--muted); margin-left: 6px; text-transform: uppercase; }
+  .key { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+  .none { color: var(--muted); font-style: italic; }
+  .err { color: var(--err); }
+  .tablewrap { max-height: 600px; overflow: auto; }
+  #results { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>File Key Extractor</h1>
+  <p class="sub">Upload up to 1000 files of any type, enter a key, and get its value from every file.</p>
+
+  <section class="card">
+    <p class="step">1 · Choose files</p>
+    <div id="drop" tabindex="0">
+      <strong>Drop files here or click to choose</strong>
+      <span>JSON, PDF, TXT, CSV, Excel, Word, XML, YAML, HTML, and more. Up to 1000 files.</span>
+    </div>
+    <input id="picker" type="file" multiple hidden>
+    <input id="folder" type="file" webkitdirectory multiple hidden>
+    <div class="row filebar">
+      <span><span id="count" class="count">No files selected</span> <span id="size" class="hint"></span></span>
+      <span class="row">
+        <button class="btn" id="addFolder" type="button">Add a folder</button>
+        <button class="btn" id="clear" type="button" disabled>Clear</button>
+      </span>
+    </div>
+    <div id="chips" class="chips"></div>
+  </section>
+
+  <section class="card">
+    <p class="step">2 · Enter the key</p>
+    <form id="form" class="row">
+      <input id="key" type="text" placeholder="e.g. email   or several: name, email, total" autocomplete="off">
+      <button class="btn primary" id="go" type="submit" disabled>Extract values</button>
+    </form>
+    <p class="hint">Case and spacing don't matter: <code>first name</code> also finds <code>First_Name</code> and <code>firstName</code>.</p>
+    <label class="check"><input type="checkbox" id="onlyMatches" checked> Show only files with a match</label>
+    <div id="progress"><div></div></div>
+    <div id="status"></div>
+  </section>
+
+  <section class="card" id="results">
+    <p class="step">3 · Results</p>
+    <div class="stats" id="stats"></div>
+    <div class="row tools">
+      <input id="filter" type="text" placeholder="Filter results…">
+      <span class="row">
+        <button class="btn" id="dlCsv" type="button">Download CSV</button>
+        <button class="btn" id="dlJson" type="button">Download JSON</button>
+      </span>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>File</th><th>Key</th><th>Value</th><th>Found at</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const MAX_FILES = 1000;
+const $ = (id) => document.getElementById(id);
+let files = [];          // File objects chosen by the user
+let lastResponse = null; // last JSON response from /extract
+
+// ---------- file selection ----------
+const keyOf = (f) => (f.webkitRelativePath || f.name) + "|" + f.size + "|" + f.lastModified;
+
+function addFiles(list) {
+  const seen = new Set(files.map(keyOf));
+  for (const f of list) {
+    if (!seen.has(keyOf(f))) { files.push(f); seen.add(keyOf(f)); }
+  }
+  renderFiles();
+}
+
+function fmtSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1048576).toFixed(1) + " MB";
+}
+
+function renderFiles() {
+  const n = files.length;
+  const count = $("count");
+  count.textContent = n === 0 ? "No files selected" : `${n} file${n === 1 ? "" : "s"} selected`;
+  count.classList.toggle("over", n > MAX_FILES);
+  if (n > MAX_FILES) count.textContent += ` (max ${MAX_FILES}; remove ${n - MAX_FILES})`;
+  $("size").textContent = n ? "· " + fmtSize(files.reduce((s, f) => s + f.size, 0)) : "";
+  $("clear").disabled = n === 0;
+
+  const chips = $("chips");
+  chips.replaceChildren();
+  files.slice(0, 200).forEach((f, i) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.title = f.webkitRelativePath || f.name;
+    const name = document.createElement("span");
+    name.textContent = f.name;
+    const x = document.createElement("button");
+    x.type = "button"; x.textContent = "×"; x.title = "Remove";
+    x.onclick = () => { files.splice(i, 1); renderFiles(); };
+    chip.append(name, x);
+    chips.append(chip);
+  });
+  if (n > 200) {
+    const more = document.createElement("span");
+    more.className = "chip"; more.textContent = `+ ${n - 200} more`;
+    chips.append(more);
+  }
+  updateGo();
+}
+
+function updateGo() {
+  $("go").disabled = files.length === 0 || files.length > MAX_FILES || !$("key").value.trim();
+}
+
+const drop = $("drop");
+drop.onclick = () => $("picker").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("picker").click(); } };
+$("addFolder").onclick = () => $("folder").click();
+$("picker").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+$("folder").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+$("clear").onclick = () => { files = []; renderFiles(); };
+$("key").oninput = updateGo;
+
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async (e) => {
+  const items = [...(e.dataTransfer.items || [])];
+  const entries = items.map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (entries.some((en) => en.isDirectory)) {
+    const collected = [];
+    await Promise.all(entries.map((en) => walkEntry(en, collected)));
+    addFiles(collected);
+  } else {
+    addFiles(e.dataTransfer.files);
+  }
+});
+
+// Read dropped folders recursively.
+function walkEntry(entry, out) {
+  return new Promise((resolve) => {
+    if (entry.isFile) {
+      entry.file((f) => { out.push(f); resolve(); }, () => resolve());
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const all = [];
+      const readBatch = () => reader.readEntries(async (batch) => {
+        if (!batch.length) { await Promise.all(all.map((en) => walkEntry(en, out))); resolve(); }
+        else { all.push(...batch); readBatch(); }
+      }, () => resolve());
+      readBatch();
+    } else resolve();
+  });
+}
+
+// ---------- upload ----------
+function setStatus(text, isError = false) {
+  const s = $("status");
+  s.textContent = text;
+  s.classList.toggle("error", isError);
+}
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  if ($("go").disabled) return;
+
+  const fd = new FormData();
+  for (const f of files) fd.append("files", f, f.webkitRelativePath || f.name);
+  fd.append("key", $("key").value.trim());
+  fd.append("include_empty", $("onlyMatches").checked ? "false" : "true");
+
+  const xhr = new XMLHttpRequest();
+  const bar = $("progress"), fill = bar.firstElementChild;
+  const started = performance.now();
+  bar.style.display = "block"; fill.style.width = "0";
+  $("go").disabled = true;
+  setStatus(`Uploading ${files.length} file${files.length === 1 ? "" : "s"}…`);
+
+  xhr.upload.onprogress = (ev) => {
+    if (ev.lengthComputable) fill.style.width = (ev.loaded / ev.total * 100).toFixed(1) + "%";
+  };
+  xhr.upload.onload = () => { fill.style.width = "100%"; setStatus("Reading files…"); };
+  xhr.onload = () => {
+    bar.style.display = "none";
+    updateGo();
+    let body = null;
+    try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+    if (xhr.status !== 200) {
+      const msg = body && body.detail ? (typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail)) : xhr.statusText;
+      setStatus(`Error ${xhr.status}: ${msg}`, true);
+      return;
+    }
+    const secs = ((performance.now() - started) / 1000).toFixed(2);
+    setStatus(`Done in ${secs} s (server time ${body.summary.elapsed_ms} ms).`);
+    lastResponse = body;
+    renderResults();
+  };
+  xhr.onerror = () => {
+    bar.style.display = "none"; updateGo();
+    setStatus("Could not reach the server. Is it running?", true);
+  };
+  xhr.open("POST", "/extract");
+  xhr.send(fd);
+};
+
+// ---------- results ----------
+function flatRows() {
+  const rows = [];
+  for (const r of lastResponse.results) {
+    if (r.error) { rows.push({ file: r.file, type: r.type, error: r.error }); continue; }
+    let any = false;
+    for (const [key, matches] of Object.entries(r.matches)) {
+      for (const m of matches) {
+        any = true;
+        rows.push({ file: r.file, type: r.type, key, value: m.value, location: m.location });
+      }
+    }
+    if (!any) rows.push({ file: r.file, type: r.type, none: true });
+  }
+  return rows;
+}
+
+const showValue = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+
+function stat(value, label) {
+  const d = document.createElement("div");
+  d.className = "stat";
+  const b = document.createElement("b"); b.textContent = value;
+  const s = document.createElement("span"); s.textContent = label;
+  d.append(b, s);
+  return d;
+}
+
+function renderResults() {
+  const s = lastResponse.summary;
+  $("results").style.display = "block";
+  const totalMatches = Object.values(s.total_matches).reduce((a, b) => a + b, 0);
+  $("stats").replaceChildren(
+    stat(s.total_files, "files searched"),
+    stat(s.files_with_matches, "files with a match"),
+    stat(totalMatches, "values found"),
+    stat(s.files_with_errors, "files with errors"),
+    stat(s.elapsed_ms + " ms", "server time"),
+  );
+  $("filter").value = "";
+  renderRows();
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function cell(cls, text) {
+  const td = document.createElement("td");
+  if (cls) td.className = cls;
+  if (text !== undefined) td.textContent = text;
+  return td;
+}
+
+function renderRows() {
+  const q = $("filter").value.trim().toLowerCase();
+  const tbody = $("rows");
+  tbody.replaceChildren();
+  const rows = flatRows().filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+  if (!rows.length) {
+    const tr = document.createElement("tr");
+    const td = cell("none", "No matches.");
+    td.colSpan = 4;
+    tr.append(td); tbody.append(tr);
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const r of rows.slice(0, 5000)) {
+    const tr = document.createElement("tr");
+    const file = cell("file", r.file);
+    const tag = document.createElement("span");
+    tag.className = "tag"; tag.textContent = r.type;
+    file.append(tag);
+    tr.append(file);
+    if (r.error) {
+      const td = cell("err", "Could not read: " + r.error); td.colSpan = 3; tr.append(td);
+    } else if (r.none) {
+      const td = cell("none", "Key not found in this file"); td.colSpan = 3; tr.append(td);
+    } else {
+      const k = cell(); const chip = document.createElement("span");
+      chip.className = "key"; chip.textContent = r.key; k.append(chip);
+      tr.append(k, cell("val", showValue(r.value)), cell("loc", r.location));
+    }
+    frag.append(tr);
+  }
+  tbody.append(frag);
+}
+$("filter").oninput = renderRows;
+
+// ---------- downloads ----------
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("dlJson").onclick = () => download("results.json", JSON.stringify(lastResponse, null, 2), "application/json");
+$("dlCsv").onclick = () => {
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [["file", "type", "key", "value", "location", "error"].join(",")];
+  for (const r of flatRows()) {
+    lines.push([r.file, r.type, r.key, r.value === undefined ? "" : showValue(r.value), r.location, r.error].map(esc).join(","));
+  }
+  download("results.csv", "﻿" + lines.join("\r\n"), "text/csv");
+};
+</script>
+</body>
+</html>

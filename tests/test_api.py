@@ -29,6 +29,13 @@ def by_name(body):
     return {r["file"]: r for r in body["results"]}
 
 
+def test_home_page_served(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert 'id="drop"' in r.text and "/extract" in r.text
+
+
 def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
 

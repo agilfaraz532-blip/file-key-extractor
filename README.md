@@ -16,7 +16,9 @@ pip install -r requirements.txt
 uvicorn app.main:app --port 8000
 ```
 
-Open **http://127.0.0.1:8000/docs** for interactive Swagger UI (you can pick multiple files there).
+Open **http://127.0.0.1:8000/** for the web page: drag in files or a whole folder, type a key, click **Extract values**, and see every value with where it was found. You can filter the results and download them as CSV or JSON.
+
+API docs (Swagger UI) are at **http://127.0.0.1:8000/docs**.
 
 ```bash
 curl -F "files=@data.json" -F "files=@invoice.pdf" -F "files=@notes.txt" -F "key=email" \
