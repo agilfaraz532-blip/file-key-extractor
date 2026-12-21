@@ -37,6 +37,14 @@ def test_home_page_served(client):
     assert 'id="types"' in r.text  # count-by-type labels for mixed selections
 
 
+@pytest.mark.parametrize("path", ["/favicon.svg", "/favicon.ico"])
+def test_favicon_served(client, path):
+    r = client.get(path)
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/svg+xml")
+    assert r.text.lstrip().startswith("<svg")
+
+
 def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
 

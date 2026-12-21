@@ -74,6 +74,12 @@ async def home():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)  # browsers ask for this by default
+async def favicon():
+    return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "workers": config.WORKERS, "max_files": config.MAX_FILES}
